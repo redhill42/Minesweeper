@@ -42,7 +42,6 @@ public class MinesweeperGame implements Board, BoardData {
     private boolean dirty;             // true if state changed inside current batch
 
     // ── Solver colour overlay (exposed via BoardData) ─────────────
-    private final Map<Color, List<Cell>> colorOverlay = new LinkedHashMap<>();
 
     // ── Construction / reset ──────────────────────────────────────
 
@@ -52,44 +51,6 @@ public class MinesweeperGame implements Board, BoardData {
 
     public MinesweeperGame(int rows, int cols, int mines) {
         reset(rows, cols, mines);
-    }
-
-    // ── Test support (package-private) ───────────────────────────
-
-    /** Set up board with known mines. Call revealTestCell to reveal cells. */
-    void setupTestBoard(int rows, int cols, boolean[][] mines) {
-        this.rows = rows;
-        this.cols = cols;
-        this.totalMines = 0;
-        this.mineMap = new boolean[rows][cols];
-        this.clicked = new boolean[rows][cols];
-        this.flagged = new boolean[rows][cols];
-        this.neighborCount = new int[rows][cols];
-        this.started = true;
-        this.startTimeMillis = System.currentTimeMillis();
-        this.boomed = false;
-        this.minesPlaced = true;
-
-        for (int r = 0; r < rows; r++)
-            for (int c = 0; c < cols; c++)
-                if (mines[r][c]) { this.mineMap[r][c] = true; this.totalMines++; }
-
-        for (int r = 0; r < rows; r++)
-            for (int c = 0; c < cols; c++) {
-                int cnt = 0;
-                for (int[] n : neighborCoords(r, c))
-                    if (mineMap[n[0]][n[1]]) cnt++;
-                neighborCount[r][c] = cnt;
-            }
-
-        this.remainingSafe = rows * cols - totalMines;
-    }
-
-    /** Reveal a single cell without cascade (for test setup). 0-based coords. */
-    void revealTestCell(int r, int c) {
-        if (clicked[r][c] || flagged[r][c]) return;
-        clicked[r][c] = true;
-        if (!mineMap[r][c]) remainingSafe--;
     }
 
     // ── Board: queries ────────────────────────────────────────────
@@ -140,7 +101,6 @@ public class MinesweeperGame implements Board, BoardData {
         remainingSafe  = rows * cols - totalMines;
         notifyDepth    = 0;
         dirty          = false;
-        colorOverlay.clear();
 
         notifyListeners();
     }
@@ -164,7 +124,6 @@ public class MinesweeperGame implements Board, BoardData {
             remainingSafe   = rows * cols - totalMines;
             notifyDepth     = 0;
             dirty           = false;
-            colorOverlay.clear();
             notifyListeners();
         }
     }
@@ -231,7 +190,7 @@ public class MinesweeperGame implements Board, BoardData {
 
     @Override
     public Map<Color, List<Cell>> getColorMap() {
-        return new LinkedHashMap<>(colorOverlay);
+        return Collections.emptyMap();
     }
 
     // ── Player actions ────────────────────────────────────────────
@@ -877,6 +836,7 @@ public class MinesweeperGame implements Board, BoardData {
                         if (!clicked[r][c] && !flagged[r][c]) {
                             clickUnclicked(r, c, r + 1, c + 1);
                             acted = true;
+                            if (boomed) break;
                         }
                     } else if (!clickOnly) {
                         // Mine → mark it
