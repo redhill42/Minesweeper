@@ -612,34 +612,56 @@ public class MinesweeperGame implements Board, BoardData {
      * @return map of packedPos → value for determined variables
      */
     private Map<Long, Integer> solveConstraint(List<int[]> seedVars, int globalMines, boolean clickOnly) {
-        // ── Step 1: Collect equations (revealed cells with free neighbors) ──
-        // Map: equationId → (variables in equation, target sum)
-        // Also collect all variables that appear in any equation
         Set<Long> seedSet = new HashSet<>();
         for (int[] v : seedVars) seedSet.add(pack(v[0], v[1]));
 
-        List<Equation> equations = new ArrayList<>();
-        Set<Long> allVarSet = new LinkedHashSet<>();
-
+        // ── Step 1: Find "involved" clicked cells ──
+        // A clicked cell is involved if any of its free neighbors is in seedSet
+        Set<Long> involvedSet = new LinkedHashSet<>();
         for (int r = 0; r < rows; r++) {
             for (int c = 0; c < cols; c++) {
                 if (!clicked[r][c]) continue;
                 int mr = markRemains(r, c);
                 if (mr < 0) continue;
-
-                List<Long> eqVars = new ArrayList<>();
                 for (int[] n : neighborCoords(r, c)) {
                     if (!clicked[n[0]][n[1]] && !flagged[n[0]][n[1]]) {
-                        long p = pack(n[0], n[1]);
-                        if (seedSet.contains(p)) {
-                            eqVars.add(p);
-                            allVarSet.add(p);
+                        if (seedSet.contains(pack(n[0], n[1]))) {
+                            involvedSet.add(pack(r, c));
+                            break;
                         }
                     }
                 }
-                if (!eqVars.isEmpty()) {
-                    equations.add(new Equation(eqVars, mr));
+            }
+        }
+
+        if (involvedSet.isEmpty()) return Collections.emptyMap();
+
+        // ── Step 2: Build full variable set ──
+        // vars = all free neighbors of involved cells ∪ seedVars
+        Set<Long> allVarSet = new LinkedHashSet<>(seedSet);
+        for (long pos : involvedSet) {
+            int r = unpackRow(pos), c = unpackCol(pos);
+            for (int[] n : neighborCoords(r, c)) {
+                if (!clicked[n[0]][n[1]] && !flagged[n[0]][n[1]]) {
+                    allVarSet.add(pack(n[0], n[1]));
                 }
+            }
+        }
+
+        // ── Step 3: Build complete equations ──
+        // For each involved cell: sum(ALL its free neighbors) == markRemains
+        List<Equation> equations = new ArrayList<>();
+        for (long pos : involvedSet) {
+            int r = unpackRow(pos), c = unpackCol(pos);
+            int mr = markRemains(r, c);
+            List<Long> eqVars = new ArrayList<>();
+            for (int[] n : neighborCoords(r, c)) {
+                if (!clicked[n[0]][n[1]] && !flagged[n[0]][n[1]]) {
+                    eqVars.add(pack(n[0], n[1]));
+                }
+            }
+            if (!eqVars.isEmpty()) {
+                equations.add(new Equation(eqVars, mr));
             }
         }
 
