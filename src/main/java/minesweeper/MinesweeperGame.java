@@ -328,6 +328,11 @@ public class MinesweeperGame implements Board, BoardData {
             }
         }
 
+        // In collect mode, notify listeners so the board repaints with highlights
+        if (anyAction && noAction) {
+            notifyListeners();
+        }
+
         return anyAction;
     }
 
