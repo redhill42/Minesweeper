@@ -227,7 +227,7 @@ class SolverDialog extends JFrame {
             updateSolveResult();
         } else if (!board.started()) {
             board.randomClick(false);
-        } else if (board.solve(greedy, clickOnly, solved)) {
+        } else if (board.solve(greedy, clickOnly, null)) {
             updateSolveResult();
         } else {
             guesses.add(board.randomClick(true));

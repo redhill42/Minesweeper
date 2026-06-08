@@ -54,6 +54,44 @@ public class MinesweeperGame implements Board, BoardData {
         reset(rows, cols, mines);
     }
 
+    // ── Test support (package-private) ───────────────────────────
+
+    /** Set up board with known mines. Call revealTestCell to reveal cells. */
+    void setupTestBoard(int rows, int cols, boolean[][] mines) {
+        this.rows = rows;
+        this.cols = cols;
+        this.totalMines = 0;
+        this.mineMap = new boolean[rows][cols];
+        this.clicked = new boolean[rows][cols];
+        this.flagged = new boolean[rows][cols];
+        this.neighborCount = new int[rows][cols];
+        this.started = true;
+        this.startTimeMillis = System.currentTimeMillis();
+        this.boomed = false;
+        this.minesPlaced = true;
+
+        for (int r = 0; r < rows; r++)
+            for (int c = 0; c < cols; c++)
+                if (mines[r][c]) { this.mineMap[r][c] = true; this.totalMines++; }
+
+        for (int r = 0; r < rows; r++)
+            for (int c = 0; c < cols; c++) {
+                int cnt = 0;
+                for (int[] n : neighborCoords(r, c))
+                    if (mineMap[n[0]][n[1]]) cnt++;
+                neighborCount[r][c] = cnt;
+            }
+
+        this.remainingSafe = rows * cols - totalMines;
+    }
+
+    /** Reveal a single cell without cascade (for test setup). 0-based coords. */
+    void revealTestCell(int r, int c) {
+        if (clicked[r][c] || flagged[r][c]) return;
+        clicked[r][c] = true;
+        if (!mineMap[r][c]) remainingSafe--;
+    }
+
     // ── Board: queries ────────────────────────────────────────────
 
     @Override public int     rows()            { return rows; }
