@@ -34,6 +34,7 @@ public class MinesweeperGame implements Board, BoardData {
     private long    startTimeMillis;   // System.currentTimeMillis when first click happens
     private long    stopTimeMillis;    // set when game ends (boom or success)
     private boolean minesPlaced;       // true after first click places mines
+    private int     remainingSafe;     // count of safe cells not yet revealed
 
     // ── Observer machinery ────────────────────────────────────────
     private final List<BoardListener> listeners = new ArrayList<>();
@@ -65,11 +66,7 @@ public class MinesweeperGame implements Board, BoardData {
 
     @Override
     public int remaining() {
-        int cnt = 0;
-        for (int r = 0; r < rows; r++)
-            for (int c = 0; c < cols; c++)
-                if (!clicked[r][c]) cnt++;
-        return cnt;
+        return remainingSafe;
     }
 
     @Override
@@ -102,6 +99,7 @@ public class MinesweeperGame implements Board, BoardData {
         startTimeMillis = 0;
         stopTimeMillis  = 0;
         minesPlaced    = false;
+        remainingSafe  = rows * cols - totalMines;
         notifyDepth    = 0;
         dirty          = false;
         colorOverlay.clear();
@@ -125,6 +123,7 @@ public class MinesweeperGame implements Board, BoardData {
             startTimeMillis  = 0;
             stopTimeMillis   = 0;
             minesPlaced     = false;
+            remainingSafe   = rows * cols - totalMines;
             notifyDepth     = 0;
             dirty           = false;
             colorOverlay.clear();
@@ -462,6 +461,8 @@ public class MinesweeperGame implements Board, BoardData {
             endGame();
             return new Cell(row1, col1);
         }
+
+        remainingSafe--;
 
         // Flood-fill: if neighbor count is 0, cascade to neighbors
         if (neighborCount[r][c] == 0) {
