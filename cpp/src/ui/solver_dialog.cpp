@@ -10,6 +10,7 @@
 #include <QRadioButton>
 #include <QCheckBox>
 #include <QLabel>
+#include <QEvent>
 
 namespace minesweeper {
 
@@ -64,6 +65,11 @@ SolverDialog::SolverDialog(Board* board, QWidget* parent)
     layout->addWidget(solveResult_);
 
     setFixedSize(sizeHint());
+
+    // Follow parent window movements
+    if (parent) {
+        parent->installEventFilter(this);
+    }
 }
 
 QWidget* SolverDialog::createUncertainPane() {
@@ -93,6 +99,7 @@ QWidget* SolverDialog::createUncertainPane() {
 
 void SolverDialog::showEvent(QShowEvent* event) {
     QFrame::showEvent(event);
+    stick();
     emit visibilityChanged();
 }
 
@@ -101,12 +108,28 @@ void SolverDialog::hideEvent(QHideEvent* event) {
     emit visibilityChanged();
 }
 
+bool SolverDialog::eventFilter(QObject* obj, QEvent* event) {
+    if (obj == parentWidget() && event->type() == QEvent::Move) {
+        if (isVisible()) stick();
+    }
+    return QFrame::eventFilter(obj, event);
+}
+
 bool SolverDialog::isSolving() const {
     return timer_->isActive() && timer_->property("action").toString() == "solve";
 }
 
 void SolverDialog::toggle() {
     setVisible(!isVisible());
+}
+
+void SolverDialog::stick() {
+    if (parentWidget()) {
+        QPoint pos = parentWidget()->pos();
+        pos.setX(pos.x() + parentWidget()->frameGeometry().width() + 20);
+        pos.setY(pos.y());
+        move(pos);
+    }
 }
 
 void SolverDialog::reset() {

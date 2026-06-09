@@ -27,6 +27,7 @@ public:
 
     void reset();
     void toggle();
+    void stick();
 
 signals:
     void visibilityChanged();
@@ -34,6 +35,7 @@ signals:
 protected:
     void showEvent(QShowEvent* event) override;
     void hideEvent(QHideEvent* event) override;
+    bool eventFilter(QObject* obj, QEvent* event) override;
 
 private slots:
     void solve();
