@@ -608,8 +608,10 @@ const SOLVED_COLOR = 'rgba(0,255,0,0.25)';
 // ── Main ───────────────────────────────────────────────────
 let engine, canvas, ctx;
 let guesses = [], solvedList = [];
-let solveTimer = null;
+let solving = false;
 let solverVisible = false;
+
+function stopSolving() { solving = false; }
 
 function init() {
   engine = new GameEngine();
@@ -620,7 +622,7 @@ function init() {
 
   document.getElementById('smiley-btn').onclick = () => {
     engine.restart(false); guesses = []; solvedList = []; updateSolveResult();
-    if (solveTimer) { clearInterval(solveTimer); solveTimer = null; }
+    stopSolving()
   };
   document.getElementById('robot-btn').onclick = toggleSolver;
 
@@ -629,13 +631,13 @@ function init() {
       const [r, c, m] = b.dataset.diff.split(',').map(Number);
       engine.reset(r, c, m); guesses = []; solvedList = [];
       updateSolveResult();
-      if (solveTimer) { clearInterval(solveTimer); solveTimer = null; }
+      stopSolving()
     };
   });
 
   document.getElementById('solve-btn').onclick = () => {
-    if (solveTimer) return;
-    solveTimer = setInterval(() => autoSolve(), 100);
+    if (solving) return;
+    autoSolve(); // fire first tick immediately, then chain via setTimeout
   };
   document.getElementById('step-btn').onclick = doStep;
   document.getElementById('solve-result').textContent = '';
@@ -743,7 +745,7 @@ function render() {
   const smiley = document.getElementById('smiley-img');
   if (engine.boomed) smiley.src = IMG['face3.png'].src;
   else if (engine.success()) smiley.src = IMG['face4.png'].src;
-  else if (solveTimer) smiley.src = IMG['face5.png'].src;
+  else if (solving) smiley.src = IMG['face5.png'].src;
   else smiley.src = IMG['face1.png'].src;
 
   updateRobotIcon();
@@ -773,26 +775,36 @@ function autoSolve() {
   if (engine.stopped()) {
     updateSolveResult();
     if (document.getElementById('always-cb').checked) {
-      clearInterval(solveTimer);
       setTimeout(() => {
         engine.restart(false); guesses = []; solvedList = [];
-        updateSolveResult();
-        solveTimer = setInterval(() => autoSolve(), 100);
+        updateSolveResult(); render();
+        requestAnimationFrame(() => { autoSolve(); });
       }, 1000);
     } else {
-      clearInterval(solveTimer); solveTimer = null;
+      solving = false;
     }
     return;
   }
-  if (!engine.started) { engine.randomClick(false); return; }
+  if (!engine.started) {
+    engine.randomClick(false);
+    render();
+    requestAnimationFrame(() => { autoSolve(); });
+    return;
+  }
   const greedy = document.getElementById('greedy-cb').checked;
   const clickOnly = document.getElementById('clickonly-cb').checked;
-  if (engine.solve(greedy, clickOnly, null)) { /* ok */ }
-  else {
+  const acted = engine.solve(greedy, clickOnly, null);
+  render();
+  if (acted) {
+    // Visual pause so player can see each deduction
+    setTimeout(() => { requestAnimationFrame(() => autoSolve()); }, 120);
+  } else {
     const uncertain = document.querySelector('input[name="uncertain"]:checked').value;
-    if (uncertain === 'pause') { clearInterval(solveTimer); solveTimer = null; return; }
+    if (uncertain === 'pause') { solving = false; return; }
     const c = engine.randomClick(uncertain === 'cheat');
     if (c) guesses.push(c);
+    render();
+    setTimeout(() => { requestAnimationFrame(() => autoSolve()); }, 120);
   }
 }
 
