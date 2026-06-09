@@ -628,15 +628,15 @@ function init() {
 
   document.getElementById('smiley-btn').onclick = () => {
     engine.restart(false); guesses = []; solvedList = []; updateSolveResult();
-    stopSolving()
+    stopSolving(); render();
   };
 
   document.querySelectorAll('.diff-btn').forEach(b => {
     b.onclick = () => {
       const [r, c, m] = b.dataset.diff.split(',').map(Number);
       engine.reset(r, c, m); guesses = []; solvedList = [];
-      updateSolveResult();
-      stopSolving()
+      updateSolveResult(); render();
+      stopSolving();
     };
   });
 
