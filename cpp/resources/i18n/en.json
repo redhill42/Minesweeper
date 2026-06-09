@@ -1,0 +1,17 @@
+{
+    "Minesweeper": "Minesweeper",
+    "Beginner": "Beginner",
+    "Intermediate": "Intermediate",
+    "Expert": "Expert",
+    "Solver": "Solver",
+    "Solve": "Solve",
+    "Step": "Step",
+    "Uncertain": "When uncertain",
+    "Guess": "Guess",
+    "Cheat": "Cheat",
+    "Pause": "Pause",
+    "Greedy": "Greedy mode",
+    "ClickOnly": "No flags",
+    "AlwaysRun": "Always run",
+    "SolveResult": "Guess: %1, Time: %2"
+}

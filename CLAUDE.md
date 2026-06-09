@@ -28,7 +28,19 @@ Java 8+, zero external dependencies, Maven-based. Entry point: `minesweeper.Mine
 
 There are no tests in this repository.
 
-## Architecture
+## Build & Run (C++)
+
+```bash
+cd cpp
+mkdir -p build && cd build
+cmake .. -DCMAKE_PREFIX_PATH=$(brew --prefix qt)/lib/cmake
+make
+./minesweeper
+```
+
+Requires Qt 6.x. C++17, CMake 3.16+.
+
+## Architecture (Java)
 
 The project is a classic Minesweeper game with a built-in constraint solver, ported from Wolfram Language to pure Java.
 

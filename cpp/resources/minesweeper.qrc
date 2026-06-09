@@ -1,0 +1,36 @@
+<RCC>
+    <qresource prefix="/">
+        <file>images/0.gif</file>
+        <file>images/1.gif</file>
+        <file>images/2.gif</file>
+        <file>images/3.gif</file>
+        <file>images/4.gif</file>
+        <file>images/5.gif</file>
+        <file>images/6.gif</file>
+        <file>images/7.gif</file>
+        <file>images/8.gif</file>
+        <file>images/blank.gif</file>
+        <file>images/boomed.gif</file>
+        <file>images/d0.gif</file>
+        <file>images/d1.gif</file>
+        <file>images/d10.gif</file>
+        <file>images/d2.gif</file>
+        <file>images/d3.gif</file>
+        <file>images/d4.gif</file>
+        <file>images/d5.gif</file>
+        <file>images/d6.gif</file>
+        <file>images/d7.gif</file>
+        <file>images/d8.gif</file>
+        <file>images/d9.gif</file>
+        <file>images/face1.png</file>
+        <file>images/face2.png</file>
+        <file>images/face3.png</file>
+        <file>images/face4.png</file>
+        <file>images/face5.png</file>
+        <file>images/flag.gif</file>
+        <file>images/mine.gif</file>
+        <file>images/robot_l.png</file>
+        <file>images/robot_r.png</file>
+        <file>images/strike.gif</file>
+    </qresource>
+</RCC>

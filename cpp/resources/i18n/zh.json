@@ -1,0 +1,17 @@
+{
+    "Minesweeper": "扫雷",
+    "Beginner": "初级",
+    "Intermediate": "中级",
+    "Expert": "高级",
+    "Solver": "自动化",
+    "Solve": "自动",
+    "Step": "单步",
+    "Uncertain": "当不确定时",
+    "Guess": "猜雷",
+    "Cheat": "作弊",
+    "Pause": "暂停",
+    "Greedy": "贪心模式",
+    "ClickOnly": "不标雷模式",
+    "AlwaysRun": "持续运行",
+    "SolveResult": "猜雷：%1，用时：%2"
+}
