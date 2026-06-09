@@ -621,7 +621,7 @@ function stopSolving() { solving = false; }
 
 function init() {
   engine = new GameEngine();
-  engine.onUpdate(() => render());
+  engine.onUpdate(() => requestAnimationFrame(() => render()));
   canvas = document.getElementById('board');
   ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
@@ -655,6 +655,7 @@ function init() {
       render();
     } else if (e.button === 2) {
       engine.mark(pos.row, pos.col);
+      render();
     }
   });
   canvas.addEventListener('mouseup', e => {
