@@ -14,6 +14,10 @@ body {
   background: #c0c0c0; border: 3px solid; border-color: #fff #808080 #808080 #fff;
   padding: 6px;
 }
+#main-row {
+  display: flex; align-items: flex-start; gap: 8px;
+}
+#board-area { display: flex; flex-direction: column; }
 #toolbar {
   display: flex; align-items: center; justify-content: space-between;
   margin-bottom: 6px;
@@ -39,8 +43,9 @@ canvas { display: block; cursor: pointer; image-rendering: pixelated; }
 }
 .diff-btn:active { border-color: #808080 #fff #fff #808080; }
 #solver-panel {
-  margin-top: 6px; padding: 6px; border: 2px solid; border-color: #808080 #fff #fff #808080;
-  display: none; font-size: 12px;
+  padding: 6px; border: 2px solid; border-color: #808080 #fff #fff #808080;
+  background: #c0c0c0; display: none; font-size: 12px;
+  min-width: 200px; align-self: flex-start;
 }
 #solver-panel label { display: block; margin: 2px 0; }
 #solver-panel fieldset { border: 1px solid #808080; padding: 4px; margin-bottom: 4px; }
@@ -52,21 +57,24 @@ canvas { display: block; cursor: pointer; image-rendering: pixelated; }
 </head>
 <body>
 <div id="app">
-  <div id="toolbar">
-    <div class="digit-display" id="mine-counter"></div>
-    <div class="btns-row">
-      <button class="icon-btn" id="smiley-btn"><img id="smiley-img" src="images/face1.png"></button>
-      <button class="icon-btn" id="robot-btn"><img id="robot-img" src="images/robot_l.png"></button>
+  <div id="main-row">
+    <div id="board-area">
+      <div id="toolbar">
+        <div class="digit-display" id="mine-counter"></div>
+        <div class="btns-row">
+          <button class="icon-btn" id="smiley-btn"><img id="smiley-img" src="images/face1.png"></button>
+          <button class="icon-btn" id="robot-btn"><img id="robot-img" src="images/robot_l.png"></button>
+        </div>
+        <div class="digit-display" id="time-display"></div>
+      </div>
+      <canvas id="board"></canvas>
+      <div id="diff-row">
+        <button class="diff-btn" data-diff="9,9,10">Beginner</button>
+        <button class="diff-btn" data-diff="16,16,40">Intermediate</button>
+        <button class="diff-btn" data-diff="16,30,99">Expert</button>
+      </div>
     </div>
-    <div class="digit-display" id="time-display"></div>
-  </div>
-  <canvas id="board"></canvas>
-  <div id="diff-row">
-    <button class="diff-btn" data-diff="9,9,10">Beginner</button>
-    <button class="diff-btn" data-diff="16,16,40">Intermediate</button>
-    <button class="diff-btn" data-diff="16,30,99">Expert</button>
-  </div>
-  <div id="solver-panel">
+    <div id="solver-panel">
     <div class="row">
       <button id="solve-btn">Solve</button>
       <button id="step-btn">Step</button>
@@ -80,6 +88,7 @@ canvas { display: block; cursor: pointer; image-rendering: pixelated; }
     <label><input type="checkbox" id="clickonly-cb"> No flags</label>
     <label><input type="checkbox" id="always-cb"> Always run</label>
     <div id="solve-result"></div>
+  </div>
   </div>
 </div>
 
@@ -677,8 +686,6 @@ function toggleSolver() {
   solverVisible = !solverVisible;
   panel.style.display = solverVisible ? 'block' : 'none';
   updateRobotIcon();
-  // Resize window if needed
-  setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 50);
 }
 
 function translateCoords(e) {
