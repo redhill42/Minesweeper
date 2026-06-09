@@ -100,6 +100,7 @@ void MainWindow::setupUI() {
     // ── Difficulty buttons ──
     auto* resetBar = new QHBoxLayout();
     resetBar->setSpacing(5);
+    resetBar->addStretch();
     auto addDifficultyBtn = [&](const QString& label, int rows, int cols, int mines) {
         auto* btn = new QPushButton(label);
         connect(btn, &QPushButton::clicked, this, [this, rows, cols, mines]() {

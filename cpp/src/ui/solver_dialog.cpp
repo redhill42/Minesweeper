@@ -174,7 +174,7 @@ void SolverDialog::step() {
 void SolverDialog::updateSolveResult() {
     if (board_->stopped()) {
         solveResult_->setText(
-            QString("Guess: %1, Time: %2")
+            QString::fromStdString(_L("SolveResult"))
                 .arg(guesses_.size())
                 .arg(board_->timeUsed(), 0, 'f', 2));
     } else {
