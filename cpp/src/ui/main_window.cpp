@@ -34,14 +34,15 @@ MainWindow::MainWindow(QWidget* parent)
     robotLIcon_   = QIcon(":/images/robot_l.png");
     robotRIcon_   = QIcon(":/images/robot_r.png");
 
-    setupUI();
-
-    // 1-second timer for elapsed-time display
+    // 1-second timer for elapsed-time display (created before setupUI()
+    // because setupUI() calls update() which accesses uiTimer_)
     uiTimer_ = new QTimer(this);
     uiTimer_->setInterval(1000);
     connect(uiTimer_, &QTimer::timeout, this, [this]() {
         timePane_->setValue(static_cast<int>(std::round(board_->timeUsed())));
     });
+
+    setupUI();
 
     // Listen for engine state changes
     engine_->setListener([this]() { update(); });
