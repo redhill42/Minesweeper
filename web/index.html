@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>Minesweeper</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: #c0c0c0; font-family: Tahoma, sans-serif;
+  display: flex; justify-content: center; align-items: flex-start;
+  padding-top: 20px; user-select: none;
+}
+#app {
+  background: #c0c0c0; border: 3px solid; border-color: #fff #808080 #808080 #fff;
+  padding: 6px;
+}
+#toolbar {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 6px;
+}
+.digit-display { display: flex; gap: 0; }
+.digit-display img { width: 16px; height: 28px; image-rendering: pixelated; }
+.icon-btn {
+  width: 40px; height: 40px; border: 2px solid;
+  border-color: #fff #808080 #808080 #fff; background: #c0c0c0;
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  padding: 2px;
+}
+.icon-btn:active { border-color: #808080 #fff #fff #808080; }
+.icon-btn img { width: 32px; height: 32px; image-rendering: pixelated; }
+.btns-row { display: flex; gap: 4px; }
+canvas { display: block; cursor: pointer; image-rendering: pixelated; }
+#diff-row {
+  display: flex; justify-content: center; gap: 4px; margin-top: 6px;
+}
+.diff-btn {
+  font-size: 12px; padding: 3px 10px; border: 2px solid;
+  border-color: #fff #808080 #808080 #fff; background: #c0c0c0; cursor: pointer;
+}
+.diff-btn:active { border-color: #808080 #fff #fff #808080; }
+#solver-panel {
+  margin-top: 6px; padding: 6px; border: 2px solid; border-color: #808080 #fff #fff #808080;
+  display: none; font-size: 12px;
+}
+#solver-panel label { display: block; margin: 2px 0; }
+#solver-panel fieldset { border: 1px solid #808080; padding: 4px; margin-bottom: 4px; }
+#solver-panel legend { font-weight: bold; }
+#solver-panel .row { display: flex; gap: 6px; margin-bottom: 4px; }
+#solver-panel button { font-size: 12px; padding: 2px 8px; cursor: pointer; }
+#solve-result { margin-top: 4px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="toolbar">
+    <div class="digit-display" id="mine-counter"></div>
+    <div class="btns-row">
+      <button class="icon-btn" id="smiley-btn"><img id="smiley-img" src="images/face1.png"></button>
+      <button class="icon-btn" id="robot-btn"><img id="robot-img" src="images/robot_l.png"></button>
+    </div>
+    <div class="digit-display" id="time-display"></div>
+  </div>
+  <canvas id="board"></canvas>
+  <div id="diff-row">
+    <button class="diff-btn" data-diff="9,9,10">Beginner</button>
+    <button class="diff-btn" data-diff="16,16,40">Intermediate</button>
+    <button class="diff-btn" data-diff="16,30,99">Expert</button>
+  </div>
+  <div id="solver-panel">
+    <div class="row">
+      <button id="solve-btn">Solve</button>
+      <button id="step-btn">Step</button>
+    </div>
+    <fieldset><legend>When uncertain</legend>
+      <label><input type="radio" name="uncertain" value="guess" checked> Guess</label>
+      <label><input type="radio" name="uncertain" value="cheat"> Cheat</label>
+      <label><input type="radio" name="uncertain" value="pause"> Pause</label>
+    </fieldset>
+    <label><input type="checkbox" id="greedy-cb"> Greedy mode</label>
+    <label><input type="checkbox" id="clickonly-cb"> No flags</label>
+    <label><input type="checkbox" id="always-cb"> Always run</label>
+    <div id="solve-result"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  CELL
+// ═══════════════════════════════════════════════════════════════
+class Cell {
+  constructor(r, c) { this.row = r; this.col = c; }
+  pack() { return (BigInt(this.row) << 32n) | BigInt(this.col & 0xFFFFFFFF); }
+  static unpack(k) { return new Cell(Number(k >> 32n), Number(k & 0xFFFFFFFFn)); }
+  eq(o) { return this.row === o.row && this.col === o.col; }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  GAME ENGINE
+// ═══════════════════════════════════════════════════════════════
+class GameEngine {
+  constructor(rows = 16, cols = 16, mines = 40) { this.reset(rows, cols, mines); }
+
+  reset(rows, cols, mines) {
+    this.rows = rows; this.cols = cols;
+    this.totalMines = Math.min(mines, rows * cols - 9);
+    this.mineMap = Array.from({length: rows}, () => new Array(cols).fill(false));
+    this.clicked = Array.from({length: rows}, () => new Array(cols).fill(false));
+    this.flagged = Array.from({length: rows}, () => new Array(cols).fill(false));
+    this.neighborCount = Array.from({length: rows}, () => new Array(cols).fill(0));
+    this.started = false; this.boomed = false;
+    this.startTime = 0; this.stopTime = 0;
+    this.remainingSafe = rows * cols - this.totalMines;
+    this.notifyDepth = 0; this.dirty = false;
+    this._listeners = [];
+    this._notify();
+  }
+
+  restart(keep) {
+    if (!keep) { this.reset(this.rows, this.cols, this.totalMines); return; }
+    this.mineMap = Array.from({length: this.rows}, () => new Array(this.cols).fill(false));
+    for (let r = 0; r < this.rows; r++) {
+      this.clicked[r].fill(false); this.flagged[r].fill(false);
+    }
+    this.started = false; this.boomed = false;
+    this.startTime = 0; this.stopTime = 0;
+    this.remainingSafe = this.rows * this.cols - this.totalMines;
+    this.notifyDepth = 0; this.dirty = false;
+    this._notify();
+  }
+
+  onUpdate(fn) { this._listeners.push(fn); }
+  _notify() { for (const fn of this._listeners) fn(); }
+
+  countFlags() {
+    let c = 0;
+    for (let r = 0; r < this.rows; r++)
+      for (let cc = 0; cc < this.cols; cc++)
+        if (this.flagged[r][cc]) c++;
+    return c;
+  }
+
+  minesRemaining() { return this.totalMines - this.countFlags(); }
+  remaining() { return this.remainingSafe; }
+  success() { return this.remaining() === 0 && !this.boomed; }
+  stopped() { return this.boomed || this.success(); }
+  timeUsed() {
+    if (!this.started) return 0;
+    const end = this.stopTime || Date.now();
+    return Math.max(0, (end - this.startTime) / 1000);
+  }
+
+  neighbors(r, c) {
+    const res = [];
+    for (let dr = -1; dr <= 1; dr++)
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < this.rows && nc >= 0 && nc < this.cols) res.push([nr, nc]);
+      }
+    return res;
+  }
+
+  freeNeighborCount(r, c) {
+    let cnt = 0;
+    for (const [nr, nc] of this.neighbors(r, c))
+      if (!this.clicked[nr][nc] && !this.flagged[nr][nc]) cnt++;
+    return cnt;
+  }
+
+  markRemains(r, c) {
+    if (!this.clicked[r][c]) return -1;
+    let flagged = 0;
+    for (const [nr, nc] of this.neighbors(r, c))
+      if (this.flagged[nr][nc]) flagged++;
+    return this.neighborCount[r][c] - flagged;
+  }
+
+  // ── Mine placement ───────────────────────────────────────
+  _placeMines(exR, exC) {
+    const candidates = [];
+    for (let r = 0; r < this.rows; r++)
+      for (let c = 0; c < this.cols; c++) {
+        if (r === exR && c === exC) continue;
+        if (Math.abs(r - exR) <= 1 && Math.abs(c - exC) <= 1) continue;
+        candidates.push([r, c]);
+      }
+    // Shuffle
+    for (let i = candidates.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+    }
+    let placed = 0;
+    for (const [r, c] of candidates) {
+      if (placed >= this.totalMines) break;
+      this.mineMap[r][c] = true; placed++;
+    }
+    // Fill safe zone if needed (tiny board)
+    if (placed < this.totalMines) {
+      const safe = [];
+      for (let dr = -1; dr <= 1; dr++)
+        for (let dc = -1; dc <= 1; dc++) {
+          const nr = exR + dr, nc = exC + dc;
+          if (nr >= 0 && nr < this.rows && nc >= 0 && nc < this.cols &&
+              !(nr === exR && nc === exC) && !this.mineMap[nr][nc]) safe.push([nr, nc]);
+        }
+      for (let i = safe.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [safe[i], safe[j]] = [safe[j], safe[i]];
+      }
+      for (const [r, c] of safe) {
+        if (placed >= this.totalMines) break;
+        this.mineMap[r][c] = true; placed++;
+      }
+    }
+    // Compute neighbor counts
+    for (let r = 0; r < this.rows; r++)
+      for (let c = 0; c < this.cols; c++) {
+        if (this.mineMap[r][c]) continue;
+        let cnt = 0;
+        for (const [nr, nc] of this.neighbors(r, c))
+          if (this.mineMap[nr][nc]) cnt++;
+        this.neighborCount[r][c] = cnt;
+      }
+  }
+
+  // ── Player actions ───────────────────────────────────────
+  click(row, col, cheat = false) {
+    if (this.boomed || this.success()) return null;
+    if (row < 0 || row >= this.rows || col < 0 || col >= this.cols) return null;
+    return this._withBatch(() => {
+      if (cheat && this.flagged[row][col]) {
+        if (this.mineMap[row][col]) { this.boomed = true; this.dirty = true; this.stopTime = Date.now(); }
+        return new Cell(row, col);
+      }
+      if (!this.clicked[row][col] && !this.flagged[row][col])
+        return this._clickUnclicked(row, col);
+      if (this.clicked[row][col])
+        return this._chord(row, col);
+      return null;
+    });
+  }
+
+  mark(row, col) {
+    if (this.boomed || this.success() || this.clicked[row][col]) return null;
+    if (row < 0 || row >= this.rows || col < 0 || col >= this.cols) return null;
+    return this._withBatch(() => {
+      this.flagged[row][col] = !this.flagged[row][col];
+      this.dirty = true;
+      return new Cell(row, col);
+    });
+  }
+
+  randomClick(cheat) {
+    if (this.boomed || this.success()) return null;
+    const choices = [], preferred = [];
+    for (let r = 0; r < this.rows; r++)
+      for (let c = 0; c < this.cols; c++) {
+        if (this.clicked[r][c] || this.flagged[r][c]) continue;
+        if (cheat && this.mineMap[r][c]) continue;
+        choices.push([r, c]);
+        if (cheat) {
+          if (this._hasMR1Neighbor(r, c)) preferred.push([r, c]);
+        } else {
+          if (this._hasUncertainNeighbor(r, c)) preferred.push([r, c]);
+        }
+      }
+    if (choices.length === 0) return null;
+    const pool = preferred.length > 0 ? preferred : choices;
+    const [r, c] = pool[Math.floor(Math.random() * pool.length)];
+    return this.click(r, c, false);
+  }
+
+  _clickUnclicked(r, c) {
+    if (!this.started) { this.started = true; this.startTime = Date.now(); this._placeMines(r, c); }
+    return this._reveal(r, c);
+  }
+
+  _reveal(r, c) {
+    if (this.clicked[r][c] || this.flagged[r][c]) return new Cell(r, c);
+    this.clicked[r][c] = true; this.dirty = true;
+    if (this.mineMap[r][c]) { this.boomed = true; this.stopTime = Date.now(); return new Cell(r, c); }
+    this.remainingSafe--;
+    if (this.neighborCount[r][c] === 0)
+      for (const [nr, nc] of this.neighbors(r, c))
+        if (!this.clicked[nr][nc] && !this.flagged[nr][nc]) this._reveal(nr, nc);
+    return new Cell(r, c);
+  }
+
+  _chord(r, c) {
+    if (this.markRemains(r, c) !== 0) return new Cell(r, c);
+    for (const [nr, nc] of this.neighbors(r, c))
+      if (!this.clicked[nr][nc] && !this.flagged[nr][nc]) this._reveal(nr, nc);
+    return new Cell(r, c);
+  }
+
+  _hasMR1Neighbor(r, c) {
+    for (const [nr, nc] of this.neighbors(r, c))
+      if (this.clicked[nr][nc] && this.markRemains(nr, nc) === 1 && this.freeNeighborCount(nr, nc) === 2)
+        return true;
+    return false;
+  }
+
+  _hasUncertainNeighbor(r, c) {
+    for (const [nr, nc] of this.neighbors(r, c))
+      if (this.clicked[nr][nc] && this.markRemains(nr, nc) !== this.freeNeighborCount(nr, nc))
+        return true;
+    return false;
+  }
+
+  // ── Batch notification ───────────────────────────────────
+  _withBatch(fn) {
+    this.notifyDepth++;
+    try {
+      const r = fn();
+      if (!this.stopTime && (this.boomed || this.success())) this.stopTime = Date.now();
+      return r;
+    } finally {
+      if (--this.notifyDepth === 0 && this.dirty) { this.dirty = false; this._notify(); }
+    }
+  }
+
+  // ═════════════════════════════════════════════════════════
+  //  SOLVER
+  // ═════════════════════════════════════════════════════════
+  solve(greedy, clickOnly, solved = null) {
+    if (this.boomed || this.success()) return false;
+    const noAction = solved !== null;
+    let anyAction = false;
+
+    if (greedy) {
+      const acc = new Map();
+      for (let r = 0; r < this.rows; r++)
+        for (let c = 0; c < this.cols; c++) {
+          if (!this.clicked[r][c]) continue;
+          for (const [k, v] of this._solveForCell(r, c, clickOnly, -1))
+            acc.set(k, v);
+        }
+      if (acc.size > 0) anyAction = this._applyResult(acc, clickOnly, noAction, solved);
+    } else {
+      for (let r = 0; r < this.rows && !anyAction; r++)
+        for (let c = 0; c < this.cols && !anyAction; c++) {
+          if (!this.clicked[r][c]) continue;
+          const res = this._solveForCell(r, c, clickOnly, -1);
+          if (res.size > 0) anyAction = this._applyResult(res, clickOnly, noAction, solved);
+        }
+    }
+
+    if (!anyAction && this.minesRemaining() < 5 && this.minesRemaining() >= 0) {
+      const res = this._solveGlobal(clickOnly);
+      if (res.size > 0) anyAction = this._applyResult(res, clickOnly, noAction, solved);
+    }
+
+    if (anyAction && noAction) this._notify();
+    return anyAction;
+  }
+
+  _pack(r, c) { return (BigInt(r) << 32n) | BigInt(c & 0xFFFFFFFF); }
+
+  _solveForCell(r, c, clickOnly, globalMines) {
+    const freeN = [];
+    for (const [nr, nc] of this.neighbors(r, c))
+      if (!this.clicked[nr][nc] && !this.flagged[nr][nc]) freeN.push([nr, nc]);
+    if (freeN.length === 0) return new Map();
+    const mr = this.markRemains(r, c);
+    const res = new Map();
+    if (mr === 0) { for (const [nr, nc] of freeN) res.set(this._pack(nr, nc), 0); return res; }
+    if (mr === freeN.length && !clickOnly) { for (const [nr, nc] of freeN) res.set(this._pack(nr, nc), 1); return res; }
+    return this._solveConstraint(freeN, globalMines, clickOnly);
+  }
+
+  _solveGlobal(clickOnly) {
+    const allFree = [];
+    for (let r = 0; r < this.rows; r++)
+      for (let c = 0; c < this.cols; c++)
+        if (!this.clicked[r][c] && !this.flagged[r][c]) allFree.push([r, c]);
+    if (allFree.length === 0) return new Map();
+    return this._solveConstraint(allFree, this.minesRemaining(), clickOnly);
+  }
+
+  _solveConstraint(seedVars, globalMines, clickOnly) {
+    const seedSet = new Set(seedVars.map(([r,c]) => this._pack(r,c)));
+
+    // Step 1: involved clicked cells
+    const involvedSet = new Set();
+    for (let r = 0; r < this.rows; r++)
+      for (let c = 0; c < this.cols; c++) {
+        if (!this.clicked[r][c]) continue;
+        const mr = this.markRemains(r, c);
+        if (mr < 0) continue;
+        for (const [nr, nc] of this.neighbors(r, c)) {
+          if (!this.clicked[nr][nc] && !this.flagged[nr][nc] && seedSet.has(this._pack(nr, nc))) {
+            involvedSet.add(this._pack(r, c)); break;
+          }
+        }
+      }
+    if (involvedSet.size === 0) return new Map();
+
+    // Step 2: build full variable set & equations
+    const allVarSet = new Set(seedSet);
+    for (const pk of involvedSet) {
+      const {row: r, col: c} = Cell.unpack(pk);
+      for (const [nr, nc] of this.neighbors(r, c))
+        if (!this.clicked[nr][nc] && !this.flagged[nr][nc]) allVarSet.add(this._pack(nr, nc));
+    }
+
+    const equations = [];
+    for (const pk of involvedSet) {
+      const {row: r, col: c} = Cell.unpack(pk);
+      const mr = this.markRemains(r, c);
+      const vars = [];
+      for (const [nr, nc] of this.neighbors(r, c))
+        if (!this.clicked[nr][nc] && !this.flagged[nr][nc]) vars.push(this._pack(nr, nc));
+      if (vars.length > 0) equations.push({vars, target: mr});
+    }
+    if (equations.length === 0) return new Map();
+
+    // Step 3: decompose & solve components
+    const allVars = [...allVarSet];
+    const n = allVars.length;
+    const varIndex = new Map(); for (let i = 0; i < n; i++) varIndex.set(allVars[i], i);
+    const varToEqs = Array.from({length: n}, () => []);
+    for (let ei = 0; ei < equations.length; ei++)
+      for (const v of equations[ei].vars) {
+        const vi = varIndex.get(v);
+        if (vi !== undefined) varToEqs[vi].push(ei);
+      }
+
+    const visited = new Array(n).fill(false);
+    const result = new Map();
+    const MAX_COMP = 24;
+
+    for (let start = 0; start < n; start++) {
+      if (visited[start]) continue;
+      // BFS
+      const compVars = new Set();
+      const compEqs = new Set();
+      const queue = [start]; visited[start] = true;
+      while (queue.length) {
+        const vi = queue.shift(); compVars.add(vi);
+        for (const ei of varToEqs[vi]) {
+          if (!compEqs.has(ei)) { compEqs.add(ei);
+            for (const v of equations[ei].vars) {
+              const ni = varIndex.get(v);
+              if (ni !== undefined && !visited[ni]) { visited[ni] = true; queue.push(ni); }
+            }
+          }
+        }
+      }
+      if (compVars.size > MAX_COMP) continue;
+
+      const compVarList = [...compVars].map(i => allVars[i]);
+      const compVarIdx = new Map(); compVarList.forEach((v, i) => compVarIdx.set(v, i));
+      const compEqList = [];
+      let usedGlobal = -1;
+      for (const ei of compEqs) {
+        const eq = equations[ei];
+        const idxs = [];
+        for (const v of eq.vars) {
+          const idx = compVarIdx.get(v);
+          if (idx !== undefined) idxs.push(idx);
+        }
+        if (idxs.length > 0) compEqList.push({varIndices: idxs, target: eq.target});
+      }
+      if (globalMines >= 0 && compVars.size === n) usedGlobal = globalMines;
+      if (compEqList.length === 0) continue;
+
+      // Backtrack
+      const m = compVarList.length;
+      const possible = new Array(m).fill(0);
+      const maxMask = m < 53 ? (1 << m) : Number.MAX_SAFE_INTEGER;
+      for (let mask = 0; mask < maxMask; mask++) {
+        if (!this._valid(compEqList, mask, usedGlobal)) continue;
+        for (let i = 0; i < m; i++)
+          possible[i] |= (mask >> i) & 1 ? 2 : 1;
+      }
+      // Unify
+      for (let i = 0; i < m; i++) {
+        if (possible[i] === 1) result.set(compVarList[i], 0);
+        else if (possible[i] === 2 && !clickOnly) result.set(compVarList[i], 1);
+      }
+    }
+    return result;
+  }
+
+  _valid(eqs, mask, globalMines) {
+    for (const eq of eqs) {
+      let sum = 0;
+      for (const idx of eq.varIndices) sum += (mask >> idx) & 1;
+      if (sum !== eq.target) return false;
+    }
+    if (globalMines >= 0) {
+      let total = 0; let m = mask;
+      while (m) { total++; m &= m - 1; }
+      if (total !== globalMines) return false;
+    }
+    return true;
+  }
+
+  _applyResult(result, clickOnly, noAction, solvedOut) {
+    if (result.size === 0) return false;
+    if (noAction) {
+      for (const [k, v] of result) {
+        if (clickOnly && v !== 0) continue;
+        const {row, col} = Cell.unpack(k);
+        solvedOut.push(new Cell(row, col));
+      }
+      return solvedOut.length > 0;
+    } else {
+      let acted = false;
+      this.notifyDepth++;
+      try {
+        for (const [k, v] of result) {
+          const {row: r, col: c} = Cell.unpack(k);
+          if (v === 0) {
+            if (!this.clicked[r][c] && !this.flagged[r][c]) {
+              this._clickUnclicked(r, c); acted = true;
+              if (this.boomed) break;
+            }
+          } else if (!clickOnly) {
+            if (!this.flagged[r][c] && !this.clicked[r][c]) {
+              this.flagged[r][c] = true; this.dirty = true; acted = true;
+            }
+          }
+        }
+        return acted;
+      } finally {
+        if (--this.notifyDepth === 0 && this.dirty) { this.dirty = false; this._notify(); }
+      }
+    }
+  }
+
+  // Display
+  show() {
+    const d = Array.from({length: this.rows}, () => new Array(this.cols).fill(' '.charCodeAt(0)));
+    const stopped = this.stopped(), won = this.success();
+    for (let r = 0; r < this.rows; r++)
+      for (let c = 0; c < this.cols; c++) {
+        if (this.clicked[r][c])
+          d[r][c] = this.mineMap[r][c] ? 88 : 48 + this.neighborCount[r][c];  // 'X' or '0'-'8'
+        else if (this.flagged[r][c])
+          d[r][c] = (this.mineMap[r][c] || !stopped) ? 109 : 119;  // 'm' or 'w'
+        else if (this.mineMap[r][c])
+          d[r][c] = this.boomed ? 120 : won ? 109 : 32;  // 'x', 'm', ' '
+        else
+          d[r][c] = 32;  // ' '
+      }
+    return d;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  UI
+// ═══════════════════════════════════════════════════════════════
+const CELL = 22;
+const IMG = {}; // loaded images
+
+function loadImage(name) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = `images/${name}`;
+  });
+}
+
+async function loadAllImages() {
+  const names = [];
+  for (let i = 0; i <= 8; i++) names.push(`${i}.gif`);
+  names.push('blank.gif', 'mine.gif', 'boomed.gif', 'flag.gif', 'strike.gif');
+  names.push('face1.png', 'face2.png', 'face3.png', 'face4.png', 'face5.png');
+  names.push('robot_l.png', 'robot_r.png');
+  for (let i = 0; i <= 10; i++) names.push(`d${i}.gif`);
+  for (const n of names) IMG[n] = await loadImage(n);
+}
+
+// ── Digit display ──────────────────────────────────────────
+function renderDigits(el, value) {
+  el.innerHTML = '';
+  let s;
+  if (value < 0) {
+    const abs = Math.min(-value, 99);
+    s = String(abs).padStart(2, '0');
+    s = ':' + s; // : is character 10 (minus sign)
+  } else {
+    s = String(Math.min(value, 999)).padStart(3, '0');
+  }
+  for (const ch of s) {
+    const idx = ch === ':' ? 10 : parseInt(ch);
+    const img = IMG[`d${idx}.gif`];
+    if (img) { const el2 = document.createElement('img'); el2.src = img.src; el.appendChild(el2); }
+  }
+}
+
+// ── Image map: char code → image key ────────────────────────
+const CHAR_MAP = {};
+for (let i = 0; i <= 8; i++) CHAR_MAP[48 + i] = `${i}.gif`; // '0'-'8'
+CHAR_MAP[32] = 'blank.gif';   // ' '
+CHAR_MAP[120] = 'mine.gif';   // 'x'
+CHAR_MAP[88] = 'boomed.gif';  // 'X'
+CHAR_MAP[109] = 'flag.gif';   // 'm'
+CHAR_MAP[119] = 'strike.gif'; // 'w'
+
+// ── Colors ──────────────────────────────────────────────────
+const GUESS_COLOR = 'rgba(255,0,0,0.35)';
+const SOLVED_COLOR = 'rgba(0,255,0,0.25)';
+
+// ── Main ───────────────────────────────────────────────────
+let engine, canvas, ctx;
+let guesses = [], solvedList = [];
+let solveTimer = null;
+let solverVisible = false;
+
+function init() {
+  engine = new GameEngine();
+  engine.onUpdate(() => render());
+  canvas = document.getElementById('board');
+  ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  document.getElementById('smiley-btn').onclick = () => {
+    engine.restart(false); guesses = []; solvedList = []; updateSolveResult();
+    if (solveTimer) { clearInterval(solveTimer); solveTimer = null; }
+  };
+  document.getElementById('robot-btn').onclick = toggleSolver;
+
+  document.querySelectorAll('.diff-btn').forEach(b => {
+    b.onclick = () => {
+      const [r, c, m] = b.dataset.diff.split(',').map(Number);
+      engine.reset(r, c, m); guesses = []; solvedList = [];
+      updateSolveResult();
+      if (solveTimer) { clearInterval(solveTimer); solveTimer = null; }
+    };
+  });
+
+  document.getElementById('solve-btn').onclick = () => {
+    if (solveTimer) return;
+    solveTimer = setInterval(() => autoSolve(), 100);
+  };
+  document.getElementById('step-btn').onclick = doStep;
+  document.getElementById('solve-result').textContent = '';
+
+  canvas.addEventListener('mousedown', e => {
+    const pos = translateCoords(e);
+    if (!pos) return;
+    if (e.button === 0) {
+      highlightSafe(pos);
+      render();
+    } else if (e.button === 2) {
+      engine.mark(pos.row, pos.col);
+    }
+  });
+  canvas.addEventListener('mouseup', e => {
+    const pos = translateCoords(e);
+    if (pos && e.button === 0) {
+      clearSafe();
+      engine.click(pos.row, pos.col, e.altKey);
+    }
+  });
+  canvas.addEventListener('mousemove', e => {
+    if (e.buttons & 1) {
+      const pos = translateCoords(e);
+      if (pos) { highlightSafe(pos); render(); }
+    }
+  });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('mouseleave', () => { clearSafe(); render(); });
+
+  render();
+}
+
+function toggleSolver() {
+  const panel = document.getElementById('solver-panel');
+  solverVisible = !solverVisible;
+  panel.style.display = solverVisible ? 'block' : 'none';
+  updateRobotIcon();
+  // Resize window if needed
+  setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 50);
+}
+
+function translateCoords(e) {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left, y = e.clientY - rect.top;
+  const cols = engine.cols, rows = engine.rows;
+  const startX = (canvas.width - cols * CELL) / 2;
+  const startY = (canvas.height - rows * CELL) / 2;
+  const col = Math.floor((x - startX) / CELL);
+  const row = Math.floor((y - startY) / CELL);
+  if (row < 0 || row >= rows || col < 0 || col >= cols) return null;
+  return new Cell(row, col);
+}
+
+let safeCells = [];
+function highlightSafe(pos) {
+  safeCells = [];
+  if (!pos || engine.stopped()) return;
+  const f = engine.show();
+  const ch = f[pos.row][pos.col];
+  if (ch === 109) return; // 'm'
+  if (ch === 32) { safeCells.push(new Cell(pos.row, pos.col)); return; } // ' '
+  for (let dr = -1; dr <= 1; dr++)
+    for (let dc = -1; dc <= 1; dc++) {
+      const r = pos.row + dr, c = pos.col + dc;
+      if (r >= 0 && r < engine.rows && c >= 0 && c < engine.cols && f[r][c] === 32)
+        safeCells.push(new Cell(r, c));
+    }
+}
+function clearSafe() { safeCells = []; }
+
+function render() {
+  const rows = engine.rows, cols = engine.cols;
+  canvas.width = cols * CELL; canvas.height = rows * CELL;
+  canvas.style.width = cols * CELL + 'px';
+  canvas.style.height = rows * CELL + 'px';
+  const field = engine.show();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const code = field[r][c];
+      if (safeCells.some(s => s.row === r && s.col === c)) {
+        const img = IMG['0.gif']; if (img) ctx.drawImage(img, c * CELL, r * CELL, CELL, CELL);
+      } else {
+        const key = CHAR_MAP[code];
+        if (key) { const img = IMG[key]; if (img) ctx.drawImage(img, c * CELL, r * CELL, CELL, CELL); }
+      }
+    }
+  // Color overlays
+  for (const cell of guesses) {
+    ctx.fillStyle = GUESS_COLOR;
+    ctx.fillRect(cell.col * CELL, cell.row * CELL, CELL, CELL);
+  }
+  for (const cell of solvedList) {
+    ctx.fillStyle = SOLVED_COLOR;
+    ctx.fillRect(cell.col * CELL, cell.row * CELL, CELL, CELL);
+  }
+
+  renderDigits(document.getElementById('mine-counter'), engine.minesRemaining());
+  renderDigits(document.getElementById('time-display'), Math.round(engine.timeUsed()));
+
+  // Smiley
+  const smiley = document.getElementById('smiley-img');
+  if (engine.boomed) smiley.src = IMG['face3.png'].src;
+  else if (engine.success()) smiley.src = IMG['face4.png'].src;
+  else if (solveTimer) smiley.src = IMG['face5.png'].src;
+  else smiley.src = IMG['face1.png'].src;
+
+  updateRobotIcon();
+}
+
+function updateRobotIcon() {
+  const robot = document.getElementById('robot-img');
+  if (solverVisible) {
+    robot.src = IMG['robot_r.png'].src;
+  } else {
+    robot.src = IMG['robot_l.png'].src;
+  }
+}
+
+// ── Solver UI ──────────────────────────────────────────────
+function updateSolveResult() {
+  const el = document.getElementById('solve-result');
+  if (engine.stopped()) {
+    el.textContent = `Guess: ${guesses.length}, Time: ${engine.timeUsed().toFixed(2)}`;
+  } else {
+    el.textContent = '';
+  }
+}
+
+function autoSolve() {
+  solvedList = [];
+  if (engine.stopped()) {
+    updateSolveResult();
+    if (document.getElementById('always-cb').checked) {
+      clearInterval(solveTimer);
+      setTimeout(() => {
+        engine.restart(false); guesses = []; solvedList = [];
+        updateSolveResult();
+        solveTimer = setInterval(() => autoSolve(), 100);
+      }, 1000);
+    } else {
+      clearInterval(solveTimer); solveTimer = null;
+    }
+    return;
+  }
+  if (!engine.started) { engine.randomClick(false); return; }
+  const greedy = document.getElementById('greedy-cb').checked;
+  const clickOnly = document.getElementById('clickonly-cb').checked;
+  if (engine.solve(greedy, clickOnly, null)) { /* ok */ }
+  else {
+    const uncertain = document.querySelector('input[name="uncertain"]:checked').value;
+    if (uncertain === 'pause') { clearInterval(solveTimer); solveTimer = null; return; }
+    const c = engine.randomClick(uncertain === 'cheat');
+    if (c) guesses.push(c);
+  }
+}
+
+function doStep() {
+  solvedList = [];
+  if (engine.stopped()) { updateSolveResult(); return; }
+  if (!engine.started) { engine.randomClick(false); return; }
+  const greedy = document.getElementById('greedy-cb').checked;
+  const clickOnly = document.getElementById('clickonly-cb').checked;
+  if (engine.solve(greedy, clickOnly, null)) { updateSolveResult(); }
+  else {
+    const c = engine.randomClick(true);
+    if (c) guesses.push(c);
+    updateSolveResult();
+  }
+}
+
+// ── Timer ──────────────────────────────────────────────────
+setInterval(() => {
+  if (engine && engine.started && !engine.stopped()) {
+    renderDigits(document.getElementById('time-display'), Math.round(engine.timeUsed()));
+  }
+}, 1000);
+
+// ── Startup ────────────────────────────────────────────────
+loadAllImages().then(() => init());
+</script>
+</body>
+</html>

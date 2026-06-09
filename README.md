@@ -44,9 +44,20 @@ Minesweeper/
 │   └── src/
 │       ├── core/             # Game engine + solver
 │       └── ui/               # Qt GUI
+├── web/                      # Web version (pure JS + Canvas)
+│   ├── index.html            # Single-file, zero dependencies
+│   └── images/               # Classic tile images
 ├── README.md
 └── CLAUDE.md
 ```
+
+## Quick Start
+
+**Web** — open `web/index.html` in any browser. No build step.
+
+**Java** — `cd java && mvn package && ./minesweeper.sh`
+
+**C++** — `cd cpp && mkdir build && cd build && cmake .. && make && ./minesweeper`
 
 ## Build & Run
 
