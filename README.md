@@ -53,7 +53,7 @@ Minesweeper/
 └── src/main/
     ├── java/minesweeper/
     │   ├── Minesweeper.java        # Swing GUI 主窗口
-    │   ├── MinesweeperGame.java    # 游戏引擎 + 求解器
+    │   ├── GameEngine.java    # 游戏引擎 + 求解器
     │   ├── SolverDialog.java       # 求解器控制面板
     │   ├── BoardPane.java          # 雷区渲染
     │   ├── DigitPane.java          # 数码管显示

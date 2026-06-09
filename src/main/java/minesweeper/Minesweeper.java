@@ -385,7 +385,7 @@ public class Minesweeper implements BoardData, BoardListener {
         SwingUtilities.invokeLater(() -> {
             JFrame frame = new JFrame();
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            MinesweeperGame game = new MinesweeperGame();
+            GameEngine game = new GameEngine();
             new Minesweeper(frame, game);
             frame.setVisible(true);
         });

@@ -15,7 +15,7 @@ import java.util.*;
  *   <li>Constraint-based solver via connected-component decomposition and backtracking</li>
  * </ul>
  */
-public class MinesweeperGame implements Board, BoardData {
+public class GameEngine implements Board, BoardData {
 
     // ── Grid dimensions & mine count ──────────────────────────────
     private int rows;
@@ -33,7 +33,6 @@ public class MinesweeperGame implements Board, BoardData {
     private boolean boomed;
     private long    startTimeMillis;   // System.currentTimeMillis when first click happens
     private long    stopTimeMillis;    // set when game ends (boom or success)
-    private boolean minesPlaced;       // true after first click places mines
     private int     remainingSafe;     // count of safe cells not yet revealed
 
     // ── Observer machinery ────────────────────────────────────────
@@ -45,11 +44,11 @@ public class MinesweeperGame implements Board, BoardData {
 
     // ── Construction / reset ──────────────────────────────────────
 
-    public MinesweeperGame() {
+    public GameEngine() {
         reset(16, 16, 40);
     }
 
-    public MinesweeperGame(int rows, int cols, int mines) {
+    public GameEngine(int rows, int cols, int mines) {
         reset(rows, cols, mines);
     }
 
@@ -97,7 +96,6 @@ public class MinesweeperGame implements Board, BoardData {
         boomed         = false;
         startTimeMillis = 0;
         stopTimeMillis  = 0;
-        minesPlaced    = false;
         remainingSafe  = rows * cols - totalMines;
         notifyDepth    = 0;
         dirty          = false;
@@ -120,7 +118,6 @@ public class MinesweeperGame implements Board, BoardData {
             boomed          = false;
             startTimeMillis  = 0;
             stopTimeMillis   = 0;
-            minesPlaced     = false;
             remainingSafe   = rows * cols - totalMines;
             notifyDepth     = 0;
             dirty           = false;
@@ -438,7 +435,6 @@ public class MinesweeperGame implements Board, BoardData {
                 neighborCount[r][c] = cnt;
             }
         }
-        minesPlaced = true;
     }
 
     /** Click an unclicked cell. Returns the Cell that was acted on. */

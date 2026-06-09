@@ -25,7 +25,7 @@ Minesweeper/
 │   └── summary.md
 └── src/main/
     ├── java/minesweeper/
-    │   ├── MinesweeperGame.java    # 游戏引擎 + 约束求解器
+    │   ├── GameEngine.java    # 游戏引擎 + 约束求解器
     │   ├── Minesweeper.java        # Swing 主窗口
     │   ├── SolverDialog.java       # 求解器控制面板
     │   ├── BoardPane.java          # 雷区网格渲染
@@ -42,7 +42,7 @@ Minesweeper/
 
 ## 核心模块说明
 
-### MinesweeperGame.java (~860 行)
+### GameEngine.java (~860 行)
 
 纯 Java 游戏引擎，实现 `Board` 和 `BoardData` 接口，包含：
 
