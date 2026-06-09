@@ -2,11 +2,26 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Build & Run
+## Project Structure
+
+```
+Minesweeper/
+├── java/              # Original Java (Swing) implementation
+│   ├── pom.xml
+│   ├── minesweeper.sh
+│   └── src/main/java/minesweeper/ ...
+├── cpp/               # C++ (Qt6) port (in progress)
+│   ├── CMakeLists.txt
+│   └── src/ ...
+└── CLAUDE.md
+```
+
+## Build & Run (Java)
 
 ```bash
-mvn package          # compiles and produces target/minesweeper-1.0.jar
-./minesweeper.sh     # launches the Swing GUI
+cd java
+mvn package              # compiles and produces target/minesweeper-1.0.jar
+./minesweeper.sh         # launches the Swing GUI
 ```
 
 Java 8+, zero external dependencies, Maven-based. Entry point: `minesweeper.Minesweeper.main()`.
