@@ -113,7 +113,9 @@ void MainWindow::setupUI() {
     resetBar->addStretch();
     mainLayout->addLayout(resetBar);
 
-    setFixedSize(sizeHint());
+    // Let layout compute the correct size after update() sets minefield dimensions
+    update();
+    setFixedSize(central->sizeHint());
 }
 
 void MainWindow::setupMouseTracking() {
@@ -263,6 +265,9 @@ void MainWindow::update() {
         uiTimer_->stop();
         timePane_->setValue(static_cast<int>(std::round(board_->timeUsed())));
     }
+
+    // Recalculate window size when board dimensions change
+    setFixedSize(centralWidget()->sizeHint());
 }
 
 void MainWindow::restartGame() {
