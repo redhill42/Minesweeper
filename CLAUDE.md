@@ -10,9 +10,11 @@ Minesweeper/
 │   ├── pom.xml
 │   ├── minesweeper.sh
 │   └── src/main/java/minesweeper/ ...
-├── cpp/               # C++ (Qt6) port (in progress)
+├── cpp/               # C++ (Qt6) port
 │   ├── CMakeLists.txt
-│   └── src/ ...
+│   └── src/
+│       ├── core/       # Game engine + solver
+│       └── ui/         # Qt GUI
 └── CLAUDE.md
 ```
 

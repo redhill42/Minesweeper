@@ -16,10 +16,10 @@
 ## 项目结构
 
 ```
-Minesweeper/
+java/
 ├── pom.xml
 ├── minesweeper.sh
-├── README.md
+├── README.md (→ project root)
 ├── .gitignore
 ├── docs/
 │   └── summary.md
